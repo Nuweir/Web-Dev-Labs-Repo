@@ -1,0 +1,334 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Mini-Twitter REST API",
+    "version": "1.0.0",
+    "description": "CSE343 Lab 8 Node.js + Express REST API implementing the Mini-Twitter backend with in-memory JavaScript array and object storage.",
+    "contact": {
+      "name": "Amir Atef (24P0310)",
+      "url": "https://github.com/Nuweir/Web-Dev-Labs-Repo"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Express development server"
+    }
+  ],
+  "tags": [
+    { "name": "Posts", "description": "Create, read, update, and delete Mini-Twitter posts" },
+    { "name": "Comments", "description": "Read and add comments on posts" },
+    { "name": "System", "description": "Health and API metadata endpoints" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Server health check",
+        "responses": {
+          "200": {
+            "description": "Server status and in-memory record counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "ok" },
+                    "postsCount": { "type": "integer", "example": 2 },
+                    "commentsCount": { "type": "integer", "example": 2 },
+                    "uptimeSeconds": { "type": "integer", "example": 12 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/posts": {
+      "get": {
+        "tags": ["Posts"],
+        "summary": "Get all posts",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Optional case-insensitive filter matching post name or content"
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["id", "name"] },
+            "description": "Optional field to sort posts by"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["asc", "desc"] },
+            "description": "Sort direction (default: asc)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of all posts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Post" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Posts"],
+        "summary": "Create a new post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PostInput" },
+              "example": {
+                "name": "Express Backend",
+                "content": "Implemented Mini-Twitter REST API in Node.js"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Post created successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Post" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (missing or empty name/content)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/posts/{id}": {
+      "get": {
+        "tags": ["Posts"],
+        "summary": "Get a single post by ID",
+        "parameters": [
+          { "$ref": "#/components/parameters/PostId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Post object",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Post" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Posts"],
+        "summary": "Update an existing post",
+        "parameters": [
+          { "$ref": "#/components/parameters/PostId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PostUpdateInput" },
+              "example": {
+                "name": "Updated Title",
+                "content": "Updated post content"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated post object",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Post" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Posts"],
+        "summary": "Delete a post and its comments",
+        "parameters": [
+          { "$ref": "#/components/parameters/PostId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Post deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": { "type": "string", "example": "Post deleted successfully." },
+                    "deleted": { "$ref": "#/components/schemas/Post" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/posts/{id}/comments": {
+      "get": {
+        "tags": ["Comments"],
+        "summary": "Get all comments for a post",
+        "parameters": [
+          { "$ref": "#/components/parameters/PostId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Array of comments on the specified post",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Comment" }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Comments"],
+        "summary": "Add a comment to a post",
+        "parameters": [
+          { "$ref": "#/components/parameters/PostId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CommentInput" },
+              "example": {
+                "comment": "Clean REST design!"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Comment added successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Comment" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "PostId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "integer", "minimum": 1 },
+        "description": "Numeric ID of the post"
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid ID or request body",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Post not found",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Post": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "name": { "type": "string", "example": "Hello" },
+          "content": { "type": "string", "example": "I am making a rest api" }
+        },
+        "required": ["id", "name", "content"]
+      },
+      "PostInput": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "example": "Hello" },
+          "content": { "type": "string", "example": "I am making a rest api" }
+        },
+        "required": ["name", "content"]
+      },
+      "PostUpdateInput": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "example": "Updated title" },
+          "content": { "type": "string", "example": "Updated content" }
+        }
+      },
+      "Comment": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "postId": { "type": "integer", "example": 1 },
+          "comment": { "type": "string", "example": "This is a great start!" }
+        },
+        "required": ["id", "postId", "comment"]
+      },
+      "CommentInput": {
+        "type": "object",
+        "properties": {
+          "comment": { "type": "string", "example": "This is a great start!" }
+        },
+        "required": ["comment"]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string", "example": "Post with ID 99 not found." }
+        },
+        "required": ["error"]
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "lab8-mini-twitter-backend",
+  "version": "1.0.0",
+  "description": "CSE343 Lab 8 - Mini-Twitter REST API Backend in Node.js & Express",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-api.js"
+  },
+  "keywords": [
+    "nodejs",
+    "express",
+    "rest-api",
+    "mini-twitter",
+    "cse343"
+  ],
+  "author": "Amir Atef - 24P0310",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

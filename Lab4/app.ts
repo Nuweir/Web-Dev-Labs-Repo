@@ -8,7 +8,6 @@ class TodoApp {
     private todos: Todo[] = [];
     private filter: 'all' | 'active' | 'completed' = 'all';
     private editingId: string | null = null;
-    private readonly storageKey = 'lab4_todos';
 
     private input = document.getElementById('todo-input') as HTMLInputElement;
     private list = document.getElementById('todo-list') as HTMLUListElement;
@@ -17,44 +16,46 @@ class TodoApp {
     private clearAllBtn = document.getElementById('clear-all-btn') as HTMLButtonElement;
 
     constructor() {
-        this.load();
+        const saved = localStorage.getItem('lab4_todos');
+        this.todos = saved ? JSON.parse(saved) : [
+            { id: '1', text: 'See Lecture', completed: false },
+            { id: '2', text: 'Solve assignment', completed: false }
+        ];
         this.bindEvents();
         this.render();
     }
 
-    private load(): void {
-        const raw = localStorage.getItem(this.storageKey);
-        this.todos = raw ? JSON.parse(raw) : [
-            { id: '1', text: 'See Lecture', completed: false },
-            { id: '2', text: 'Solve assignment', completed: false }
-        ];
+    // Helper: find the Todo object for whichever <li> was clicked or edited
+    private getTodo(e: Event): Todo | undefined {
+        const item = (e.target as HTMLElement).closest('.todo-item') as HTMLElement | null;
+        return this.todos.find(t => t.id === item?.dataset.id);
     }
 
-    private save(): void {
-        localStorage.setItem(this.storageKey, JSON.stringify(this.todos));
-    }
-
-    private get filtered(): Todo[] {
+    // Getter: return todos matching the active filter tab ('all', 'active', 'completed')
+    private get filteredTodos(): Todo[] {
         if (this.filter === 'active') return this.todos.filter(t => !t.completed);
         if (this.filter === 'completed') return this.todos.filter(t => t.completed);
-        return [...this.todos];
+        return this.todos;
     }
 
     private render(): void {
-        const activeCount = this.todos.filter(t => !t.completed).length;
-        const completedCount = this.todos.length - activeCount;
+        // Save current todos array to localStorage
+        localStorage.setItem('lab4_todos', JSON.stringify(this.todos));
 
+        // 2. Update footer counter and button disabled states
+        const activeCount = this.todos.filter(t => !t.completed).length;
         this.itemsLeft.textContent = `${activeCount} item${activeCount === 1 ? '' : 's'} left`;
-        this.clearCompletedBtn.disabled = completedCount === 0;
+        this.clearCompletedBtn.disabled = activeCount === this.todos.length;
         this.clearAllBtn.disabled = this.todos.length === 0;
 
-        if (this.filtered.length === 0) {
+        // 3. Render empty message or todo list HTML
+        if (this.filteredTodos.length === 0) {
             this.list.innerHTML = '<li class="todo-empty">No tasks</li>';
             return;
         }
 
-        this.list.innerHTML = this.filtered.map(({ id, text, completed }) => `
-            <li class="todo-item${completed ? ' completed' : ''}${this.editingId === id ? ' editing' : ''}" data-id="${id}">
+        this.list.innerHTML = this.filteredTodos.map(({ id, text, completed }) => `
+            <li class="todo-item ${completed ? 'completed' : ''} ${this.editingId === id ? 'editing' : ''}" data-id="${id}">
                 <div class="todo-view">
                     <label class="todo-checkbox-container">
                         <input type="checkbox" class="todo-checkbox" ${completed ? 'checked' : ''}>
@@ -71,27 +72,26 @@ class TodoApp {
             </li>
         `).join('');
 
+        // Focus the edit input if a todo is currently being edited
         if (this.editingId) {
-            const editInput = this.list.querySelector<HTMLInputElement>(`.todo-item[data-id="${this.editingId}"] .todo-edit-input`);
-            if (editInput) {
-                editInput.focus();
-                editInput.select();
-            }
+            const editInput = this.list.querySelector<HTMLInputElement>('.todo-item.editing .todo-edit-input');
+            editInput?.focus();
         }
     }
 
     private bindEvents(): void {
+        // Add new todo on form submit
         document.getElementById('todo-form')?.addEventListener('submit', (e) => {
             e.preventDefault();
-            const val = this.input.value.trim();
-            if (val) {
-                this.todos.push({ id: Date.now().toString(), text: val, completed: false });
+            const text = this.input.value.trim();
+            if (text) {
+                this.todos.push({ id: Date.now().toString(), text, completed: false });
                 this.input.value = '';
-                this.save();
                 this.render();
             }
         });
 
+        // Filter buttons (All / Active / Completed)
         document.querySelectorAll('.filter-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 this.filter = (btn.getAttribute('data-filter') as 'all' | 'active' | 'completed') || 'all';
@@ -100,85 +100,55 @@ class TodoApp {
             });
         });
 
+        // Clear completed & Clear all buttons
         this.clearCompletedBtn.addEventListener('click', () => {
             this.todos = this.todos.filter(t => !t.completed);
-            this.save();
             this.render();
         });
 
         this.clearAllBtn.addEventListener('click', () => {
             this.todos = [];
-            this.save();
             this.render();
         });
 
+        // Toggle checkbox completion
         this.list.addEventListener('change', (e) => {
-            const target = e.target as HTMLInputElement;
-            const item = target.closest('.todo-item') as HTMLElement | null;
-            if (item?.dataset.id) {
-                const todo = this.todos.find(t => t.id === item.dataset.id);
-                if (todo) {
-                    todo.completed = target.checked;
-                    this.save();
-                    this.render();
-                }
+            const todo = this.getTodo(e);
+            if (todo) {
+                todo.completed = (e.target as HTMLInputElement).checked;
+                this.render();
             }
         });
 
+        // Delete button click
         this.list.addEventListener('click', (e) => {
-            const target = e.target as HTMLElement;
-            const delBtn = target.closest('.btn-delete');
-            const item = target.closest('.todo-item') as HTMLElement | null;
-            if (delBtn && item?.dataset.id) {
-                this.todos = this.todos.filter(t => t.id !== item.dataset.id);
-                this.save();
+            if ((e.target as HTMLElement).closest('.btn-delete')) {
+                const todo = this.getTodo(e);
+                this.todos = this.todos.filter(t => t !== todo);
                 this.render();
             }
         });
 
+        // Double-click todo text to enter edit mode
         this.list.addEventListener('dblclick', (e) => {
-            const target = e.target as HTMLElement;
-            if (target.classList.contains('todo-text')) {
-                const item = target.closest('.todo-item') as HTMLElement | null;
-                if (item?.dataset.id) {
-                    this.editingId = item.dataset.id;
-                    this.render();
-                }
-            }
-        });
-
-        const commitEdit = (input: HTMLInputElement) => {
-            const item = input.closest('.todo-item') as HTMLElement | null;
-            if (item?.dataset.id && this.editingId === item.dataset.id) {
-                const val = input.value.trim();
-                if (val) {
-                    const todo = this.todos.find(t => t.id === item.dataset.id);
-                    if (todo) todo.text = val;
-                } else {
-                    this.todos = this.todos.filter(t => t.id !== item.dataset.id);
-                }
-                this.editingId = null;
-                this.save();
+            const todo = this.getTodo(e);
+            if (todo) {
+                this.editingId = todo.id;
                 this.render();
             }
-        };
-
-        this.list.addEventListener('keydown', (e) => {
-            const input = e.target as HTMLInputElement;
-            if (input.classList.contains('todo-edit-input')) {
-                if (e.key === 'Enter') {
-                    commitEdit(input);
-                } else if (e.key === 'Escape') {
-                    this.editingId = null;
-                    this.render();
-                }
-            }
         });
 
-        this.list.addEventListener('focusout', (e) => {
-            const input = e.target as HTMLInputElement;
-            if (input.classList.contains('todo-edit-input')) {
-                commitEdit(input);
+        // Press Enter to save edit (or Escape to cancel)
+        this.list.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const todo = this.getTodo(e);
+                const newText = (e.target as HTMLInputElement).value.trim();
+                if (todo && newText) todo.text = newText;
+                this.editingId = null;
+                this.render();
+            } else if (e.key === 'Escape') {
+                this.editingId = null;
+                this.render();
             }
         });
     }
